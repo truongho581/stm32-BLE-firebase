@@ -1,0 +1,5 @@
+{
+  "projects": {
+    "default": "ble-stm32"
+  }
+}

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>STM32 BLE Gas Monitor</title>
+
+  <!-- Firebase compat SDK -->
+  <script defer src="/__/firebase/12.8.0/firebase-app-compat.js"></script>
+  <script defer src="/__/firebase/12.8.0/firebase-database-compat.js"></script>
+  <script defer src="/__/firebase/init.js?useEmulator=false"></script>
+
+  <style>
+    :root{
+      --bg0: #f7f9ff;
+      --bg1: #eef6ff;
+      --card: rgba(255,255,255,.82);
+      --card2: rgba(255,255,255,.92);
+      --stroke: rgba(20,30,55,.10);
+      --shadow: 0 18px 42px rgba(20, 30, 55, .12);
+      --text: rgba(18, 22, 35, .92);
+      --muted: rgba(18, 22, 35, .62);
+
+      --brand: rgba(72, 116, 255, .95);
+      --brand2: rgba(120, 94, 255, .95);
+
+      --good: rgba(18, 170, 120, .95);
+      --warn: rgba(255, 158, 54, .95);
+      --bad: rgba(235, 72, 90, .95);
+
+      --radius: 18px;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color: var(--text);
+      background:
+        radial-gradient(900px 520px at 15% 10%, rgba(72,116,255,.18), transparent 60%),
+        radial-gradient(820px 520px at 85% 15%, rgba(120,94,255,.14), transparent 60%),
+        radial-gradient(900px 620px at 50% 120%, rgba(18,170,120,.10), transparent 65%),
+        linear-gradient(180deg, var(--bg1), var(--bg0));
+      min-height: 100vh;
+    }
+
+    .wrap{ max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+    header{
+      display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+      margin: 6px 0 14px;
+      flex-wrap: wrap;
+    }
+
+    .title{ display:flex; flex-direction:column; gap:6px; }
+    h1{ margin:0; font-size: 18px; font-weight: 800; letter-spacing:.2px; }
+    .subtitle{ color: var(--muted); font-size: 13px; line-height: 1.35; }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding: 8px 12px;
+      border: 1px solid var(--stroke);
+      border-radius: 999px;
+      background: var(--card2);
+      box-shadow: 0 10px 24px rgba(20,30,55,.10);
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot{
+      width:10px; height:10px; border-radius:999px;
+      background: rgba(0,0,0,.20);
+      box-shadow: 0 0 0 4px rgba(0,0,0,.06);
+      flex: 0 0 auto;
+    }
+    .dot.ok{ background: var(--good); box-shadow: 0 0 0 4px rgba(18,170,120,.14); }
+    .dot.warn{ background: var(--warn); box-shadow: 0 0 0 4px rgba(255,158,54,.14); }
+    .dot.bad{ background: var(--bad); box-shadow: 0 0 0 4px rgba(235,72,90,.14); }
+
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+
+    .card{
+      background: var(--card);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      overflow:hidden;
+    }
+
+    .kpi{ grid-column: span 3; }
+    .label{ color: var(--muted); font-size: 12px; letter-spacing: .2px; }
+    .value{
+      font-size: 30px; font-weight: 850; margin-top: 6px;
+      display:flex; align-items:baseline; gap:8px;
+    }
+    .unit{ font-size: 12px; color: var(--muted); font-weight: 700; }
+
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(255,255,255,.85);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge.good{ border-color: rgba(18,170,120,.22); color: rgba(18,170,120,.98); background: rgba(18,170,120,.08); }
+    .badge.bad{ border-color: rgba(235,72,90,.22); color: rgba(235,72,90,.98); background: rgba(235,72,90,.08); }
+    .badge.warn{ border-color: rgba(255,158,54,.22); color: rgba(255,158,54,.98); background: rgba(255,158,54,.10); }
+
+    .controls{ grid-column: span 12; display:grid; grid-template-columns: repeat(12,1fr); gap: 12px; }
+    .panel{ grid-column: span 7; }
+    .panel2{ grid-column: span 5; }
+
+    .section-title{
+      margin:0 0 10px;
+      font-size: 14px;
+      font-weight: 850;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      flex-wrap: wrap;
+    }
+
+    .row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px;
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      background: rgba(255,255,255,.70);
+    }
+
+    .left{ display:flex; flex-direction:column; gap:4px; min-width: 160px; }
+    .name{ font-weight: 800; font-size: 13px; }
+    .desc{ color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+    .control-pack{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      width: 100%;
+      justify-content:flex-end;
+    }
+
+    input[type="range"]{
+      width: min(360px, 100%);
+      accent-color: var(--brand);
+    }
+
+    .btn{
+      border: 1px solid var(--stroke);
+      background: rgba(255,255,255,.92);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 850;
+      transition: transform .06s ease, filter .12s ease;
+      user-select:none;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .btn.primary{
+      border-color: rgba(72,116,255,.25);
+      background: linear-gradient(180deg, rgba(72,116,255,.16), rgba(120,94,255,.10));
+    }
+    .btn.toggle.on{
+      border-color: rgba(18,170,120,.25);
+      background: rgba(18,170,120,.12);
+      color: rgba(18,120,90,.95);
+    }
+    .btn.toggle.off{
+      border-color: rgba(255,158,54,.25);
+      background: rgba(255,158,54,.12);
+      color: rgba(160,95,20,.95);
+    }
+
+    .footer{
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    /* ===== Mobile-first improvements ===== */
+    @media (max-width: 980px){
+      .kpi{ grid-column: span 6; }
+      .panel, .panel2{ grid-column: span 12; }
+    }
+    @media (max-width: 560px){
+      .wrap{ padding: 12px; }
+      .kpi{ grid-column: span 12; }
+      .value{ font-size: 28px; }
+      .left{ min-width: 0; width: 100%; }
+      .control-pack{ justify-content:flex-start; }
+      .pill{ width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>STM32 BLE Gas Monitor</h1>
+        <div class="subtitle">Realtime dashboard using Firebase Realtime Database</div>
+      </div>
+
+      <div class="pill" title="Shows whether telemetry is updating">
+        <span id="statusDot" class="dot warn"></span>
+        <span id="statusText">Connecting…</span>
+        <span style="opacity:.55">•</span>
+        <span id="updatedAt">--</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card kpi">
+        <div class="label">MQ-6 Raw</div>
+        <div class="value"><span id="mq6">--</span><span class="unit">adc</span></div>
+        <div style="margin-top:10px">
+          <span class="badge" id="mqBadge">Waiting…</span>
+        </div>
+      </div>
+
+      <div class="card kpi">
+        <div class="label">Threshold</div>
+        <div class="value"><span id="thr">--</span><span class="unit">adc</span></div>
+        <div style="margin-top:10px">
+          <span class="badge">Synced from control</span>
+        </div>
+      </div>
+
+      <div class="card kpi">
+        <div class="label">Alarm</div>
+        <div class="value"><span id="alarm">--</span></div>
+        <div style="margin-top:10px">
+          <span class="badge good" id="alarmBadge">NORMAL</span>
+        </div>
+      </div>
+
+      <div class="card kpi">
+        <div class="label">Buzzer</div>
+        <div class="value"><span id="buz">--</span></div>
+        <div style="margin-top:10px">
+          <span class="badge" id="buzBadge">Manual control</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="card panel">
+          <div class="section-title">
+            Controls
+            <span class="badge">Writes to /control</span>
+          </div>
+
+          <div class="row">
+            <div class="left">
+              <div class="name">Alarm threshold</div>
+              <div class="desc">Set the threshold value sent to the device via the Python gateway.</div>
+            </div>
+
+            <div class="control-pack">
+              <span class="badge">Value: <b id="thrVal">500</b></span>
+              <input id="thrRange" type="range" min="0" max="1023" step="1" value="500" />
+              <button class="btn primary" id="btnSetThr">Apply</button>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:12px">
+            <div class="left">
+              <div class="name">Manual buzzer</div>
+              <div class="desc">Toggle manual buzzer override (1 = ON, 0 = OFF).</div>
+            </div>
+
+            <button class="btn toggle off" id="btnBuz">OFF</button>
+          </div>
+
+          <div class="footer">
+            If values don’t update, check the Python gateway is running and the BLE device is connected.
+          </div>
+        </div>
+
+        <div class="card panel2">
+          <div class="section-title">Status</div>
+
+          <div class="row">
+            <div class="left">
+              <div class="name">Telemetry heartbeat</div>
+              <div class="desc">Age since the last telemetry timestamp.</div>
+            </div>
+            <span class="badge" id="hb">--</span>
+          </div>
+
+          <div class="row" style="margin-top:12px">
+            <div class="left">
+              <div class="name">Connection</div>
+              <div class="desc">Shows database listener state/errors.</div>
+            </div>
+            <span class="badge" id="conn">OK</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("load", () => {
+      const statusDot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+      const updatedAt = document.getElementById("updatedAt");
+      const conn = document.getElementById("conn");
+      const hb = document.getElementById("hb");
+
+      const mqBadge = document.getElementById("mqBadge");
+      const buzBadge = document.getElementById("buzBadge");
+
+      const elMq6 = document.getElementById("mq6");
+      const elThr = document.getElementById("thr");
+      const elAlarm = document.getElementById("alarm");
+      const elBuz = document.getElementById("buz");
+      const alarmBadge = document.getElementById("alarmBadge");
+
+      const thrRange = document.getElementById("thrRange");
+      const thrVal = document.getElementById("thrVal");
+      const btnSetThr = document.getElementById("btnSetThr");
+      const btnBuz = document.getElementById("btnBuz");
+
+      let lastTs = 0;
+      let buzManual = 0;
+
+      const setStatus = (mode, text) => {
+        statusDot.classList.remove("ok","bad","warn");
+        statusDot.classList.add(mode);
+        statusText.textContent = text;
+      };
+
+      const setConn = (text, mode="") => {
+        conn.textContent = text;
+        conn.className = "badge" + (mode ? (" " + mode) : "");
+      };
+
+      try {
+        const db = firebase.database();
+        const teleRef = db.ref("telemetry");
+        const ctlRef  = db.ref("control");
+
+        // Telemetry
+        teleRef.on("value", (snap) => {
+          const t = snap.val() || {};
+
+          elMq6.textContent = t.mq6_raw ?? "--";
+          elThr.textContent = t.thr ?? "--";
+
+          const alarm = Number(t.alarm ?? 0);
+          const buz = Number(t.buz ?? 0);
+
+          elAlarm.textContent = alarm ? "1" : "0";
+          elBuz.textContent = buz ? "ON" : "OFF";
+
+          alarmBadge.textContent = alarm ? "ALARM" : "NORMAL";
+          alarmBadge.className = "badge " + (alarm ? "bad" : "good");
+
+          // small helpful badge text (no raw line)
+          mqBadge.textContent = alarm ? "Gas level high" : "Gas level normal";
+          mqBadge.className = "badge " + (alarm ? "warn" : "");
+
+          buzBadge.textContent = buz ? "Buzzer is sounding" : "Buzzer is silent";
+          buzBadge.className = "badge " + (buz ? "warn" : "");
+
+          const ts = Number(t.ts ?? 0);
+          if (ts) {
+            lastTs = ts;
+            updatedAt.textContent = new Date(ts).toLocaleString();
+          }
+
+          setConn("OK");
+          setStatus("ok", "Online");
+        }, (err) => {
+          setConn("Telemetry error", "bad");
+          setStatus("bad", "Error");
+          console.error(err);
+        });
+
+        // Controls (sync UI)
+        ctlRef.on("value", (snap) => {
+          const c = snap.val() || {};
+          const thr = Number(c.threshold ?? 500);
+          buzManual = Number(c.buzzer_manual ?? 0) ? 1 : 0;
+
+          thrRange.value = String(thr);
+          thrVal.textContent = String(thr);
+          renderBuzzerBtn();
+        }, (err) => {
+          setConn("Control error", "bad");
+          console.error(err);
+        });
+
+        function renderBuzzerBtn(){
+          btnBuz.textContent = buzManual ? "ON" : "OFF";
+          btnBuz.classList.toggle("on", !!buzManual);
+          btnBuz.classList.toggle("off", !buzManual);
+        }
+
+        thrRange.addEventListener("input", () => {
+          thrVal.textContent = thrRange.value;
+        });
+
+        btnSetThr.addEventListener("click", async () => {
+          btnSetThr.textContent = "Applying…";
+          btnSetThr.disabled = true;
+          try{
+            await ctlRef.update({ threshold: Number(thrRange.value) });
+            btnSetThr.textContent = "Applied ✓";
+          }catch(e){
+            btnSetThr.textContent = "Failed";
+            setConn("Write denied", "bad");
+            console.error(e);
+          }finally{
+            setTimeout(() => { btnSetThr.textContent = "Apply"; btnSetThr.disabled = false; }, 900);
+          }
+        });
+
+        btnBuz.addEventListener("click", async () => {
+          const next = buzManual ? 0 : 1;
+          btnBuz.disabled = true;
+          try{
+            await ctlRef.update({ buzzer_manual: next });
+          }catch(e){
+            setConn("Write denied", "bad");
+            console.error(e);
+          }finally{
+            btnBuz.disabled = false;
+          }
+        });
+
+        // Heartbeat
+        setInterval(() => {
+          if (!lastTs) {
+            setStatus("warn","Waiting for telemetry…");
+            hb.textContent = "--";
+            return;
+          }
+          const age = Date.now() - lastTs;
+          hb.textContent = (age/1000).toFixed(1) + "s ago";
+          if (age > 3000) setStatus("bad","No telemetry (>3s)");
+        }, 500);
+
+      } catch (e) {
+        setStatus("bad","Firebase init failed");
+        setConn("Init failed", "bad");
+        console.error(e);
+      }
+    });
+  </script>
+</body>
+</html>
