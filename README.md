@@ -1,4 +1,4 @@
-# Firebase Dashboard (Realtime Database + Hosting)
+# Firebase Dashboard 
 
 ## 0) Overview
 - **STM32 (BLE)** sends telemetry.
@@ -21,7 +21,7 @@
    - `Project settings → Service accounts → Generate new private key`
    - Save as `serviceAccountKey.json` next to `BLE_firebase.py`
 
-### Realtime Database Rules (quick demo)
+### Realtime Database Rules 
 `Realtime Database → Rules`:
 ```json
 {
