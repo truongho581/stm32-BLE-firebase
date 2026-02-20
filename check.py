@@ -1,7 +1,7 @@
 import asyncio
 from bleak import BleakClient
 
-ADDRESS = "C8:FD:19:36:D6:45"
+ADDRESS = "C8:FD:19:36:D6:45" # for windows
 
 async def main():
     async with BleakClient(ADDRESS) as client:

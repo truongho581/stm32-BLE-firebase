@@ -5,11 +5,11 @@ from bleak import BleakClient
 import firebase_admin
 from firebase_admin import credentials, db
 
-# ADDRESS = "C8:FD:19:36:D6:45"
-# UART_CHAR = "0000ffe1-0000-1000-8000-00805f9b34fb"
-
-ADDRESS = "6AC71BD2-E0A0-C11F-BD81-6F97A101DD05"
+ADDRESS = "C8:FD:19:36:D6:45"
 UART_CHAR = "0000ffe1-0000-1000-8000-00805f9b34fb"
+
+# ADDRESS = "6AC71BD2-E0A0-C11F-BD81-6F97A101DD05"
+# UART_CHAR = "0000ffe1-0000-1000-8000-00805f9b34fb"
 
 SERVICE_ACCOUNT = "serviceAccountKey.json"
 DATABASE_URL = "https://ble-stm32-default-rtdb.asia-southeast1.firebasedatabase.app/"
